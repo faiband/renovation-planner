@@ -30,6 +30,10 @@ sind per `.gitignore` ausgeschlossen. Beim ersten Start ist die App leer → *Ex
   rechten Rand ziehen = Dauer ändern, Klick = bearbeiten. Gruppierung nach Raum oder Handwerker.
 - **Tabelle**: alle Felder direkt editierbar und sortierbar.
 - **Handwerker**: Einsatzplan pro Firma, zum Drucken oder als PDF zum Versenden.
-- Dauer zählt in Arbeitstagen (Mo–Fr). Ein Start am Wochenende rutscht auf den nächsten Montag.
+- Dauer zählt in Arbeitstagen (Mo–Fr ohne Feiertage). Ein Start am Wochenende oder Feiertag rutscht auf den nächsten Arbeitstag,
+  Tätigkeiten über einen Feiertag hinweg verlängern sich um diesen Tag.
+- Feiertage Kanton Luzern (jedes Jahr automatisch berechnet, gelb markiert): Neujahr, Berchtoldstag, Karfreitag,
+  Ostermontag, Auffahrt, Pfingstmontag, Fronleichnam, Bundesfeier, Mariä Himmelfahrt, Allerheiligen,
+  Mariä Empfängnis, Weihnachten, Stephanstag.
 - ⚠ = Handwerker doppelt belegt, ◐ = mehrere Handwerker gleichzeitig im selben Raum.
 - Rückgängig ⌘Z / Wiederholen ⇧⌘Z, neue Tätigkeit: Taste N.

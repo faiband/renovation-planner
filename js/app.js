@@ -14,7 +14,31 @@
   const toDay = (s) => { if (!s) return null; const [y, m, d] = s.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / DAY); };
   const fromDay = (n) => new Date(n * DAY).toISOString().slice(0, 10);
   const dow = (n) => (((n + 4) % 7) + 7) % 7; // 0 = Sonntag
-  const isWork = (n) => { const w = dow(n); return w !== 0 && w !== 6; };
+  // Gesetzliche Feiertage Kanton Luzern (für jedes Jahr berechnet) – keine Arbeitstage
+  const holidayCache = new Map();
+  function easterDay(y) { // Gauss/Meeus, gregorianisch
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+    const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+    const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+    return Math.round(Date.UTC(y, month - 1, day) / DAY);
+  }
+  function holidaysOfYear(y) {
+    if (!holidayCache.has(y)) {
+      const fix = (m, d) => Math.round(Date.UTC(y, m - 1, d) / DAY);
+      const e = easterDay(y);
+      holidayCache.set(y, new Map([
+        [fix(1, 1), 'Neujahr'], [fix(1, 2), 'Berchtoldstag'], [e - 2, 'Karfreitag'], [e + 1, 'Ostermontag'],
+        [e + 39, 'Auffahrt'], [e + 50, 'Pfingstmontag'], [e + 60, 'Fronleichnam'], [fix(8, 1), 'Bundesfeier'],
+        [fix(8, 15), 'Mariä Himmelfahrt'], [fix(11, 1), 'Allerheiligen'], [fix(12, 8), 'Mariä Empfängnis'],
+        [fix(12, 25), 'Weihnachten'], [fix(12, 26), 'Stephanstag'],
+      ]));
+    }
+    return holidayCache.get(y);
+  }
+  const holidayName = (n) => holidaysOfYear(new Date(n * DAY).getUTCFullYear()).get(n) || null;
+  const isWeekend = (n) => { const w = dow(n); return w === 0 || w === 6; };
+  const isWork = (n) => !isWeekend(n) && !holidayName(n);
   const nextWork = (n) => { while (!isWork(n)) n++; return n; };
   const endOf = (s, dur) => { let d = nextWork(s), c = 1; while (c < dur) { d++; if (isWork(d)) c++; } return d; };
   const workdaysBetween = (a, b) => { let c = 0; for (let d = a; d <= b; d++) if (isWork(d)) c++; return c; };
@@ -270,7 +294,8 @@
     if (dw >= 20) {
       for (let d = r0; d <= r1; d++) {
         const dt = new Date(d * DAY);
-        lower += `<div class="d ${isWork(d) ? '' : 'we'} ${d === today ? 'today' : ''} ${dow(d) === 1 ? 'mon' : ''}" style="left:${(d - r0) * dw}px;width:${dw}px" title="${fmt(d)} · KW ${isoWeek(d)}">
+        const hn = holidayName(d);
+        lower += `<div class="d ${isWeekend(d) ? 'we' : ''} ${hn ? 'hol' : ''} ${d === today ? 'today' : ''} ${dow(d) === 1 ? 'mon' : ''}" style="left:${(d - r0) * dw}px;width:${dw}px" title="${fmt(d)} · KW ${isoWeek(d)}${hn ? ' · Feiertag: ' + hn : ''}">
           <small>${WD[dow(d)].slice(0, dw >= 26 ? 2 : 1)}</small>${dt.getUTCDate()}</div>`;
       }
     } else {
@@ -329,6 +354,11 @@
       <span class="small">Erwartet ein Blatt mit den Spalten Raum / Handwerker / Arbeiten.</span></div>`;
     else if (!groups.length) rows = '<div class="empty">Keine Tätigkeiten für diesen Filter.</div>';
 
+    let holidayCols = '';
+    for (let d = r0; d <= r1; d++) {
+      const hn = holidayName(d);
+      if (hn && !isWeekend(d)) holidayCols += `<div class="hol-col" style="left:${LABEL_W + (d - r0) * dw}px;width:${dw}px" title="Feiertag: ${esc(hn)} – kein Arbeitstag"></div>`;
+    }
     const todayLine = today >= r0 && today <= r1 ? `<div class="today-line" style="left:${LABEL_W + (today - r0) * dw + dw / 2}px" title="Heute"></div>` : '';
     const startLine = ps >= r0 && ps <= r1 ? `<div class="start-line" style="left:${LABEL_W + (ps - r0) * dw}px" title="Projektstart ${fmt(ps)}"></div>` : '';
 
@@ -338,7 +368,7 @@
           <span class="corner-actions"><button class="link" id="btn-expand">alle auf</button> · <button class="link" id="btn-collapse">alle zu</button></span></div>
         <div class="g-scale" style="width:${W}px"><div class="g-months">${months}</div><div class="g-days">${lower}</div></div>
       </div>
-      <div class="g-body">${rows}${todayLine}${startLine}</div>
+      <div class="g-body">${holidayCols}${rows}${todayLine}${startLine}</div>
     </div>`;
 
     if (keep.had) { scroller.scrollLeft = keep.left; scroller.scrollTop = keep.top; }
@@ -541,8 +571,12 @@
     const s = nextWork(toDay(f.start.value));
     const e = endOf(s, Math.max(1, parseInt(f.duration.value, 10) || 1));
     let msg = `${fmt(s)} – ${fmt(e)} · KW ${isoWeek(s)}${isoWeek(e) !== isoWeek(s) ? '–' + isoWeek(e) : ''}`;
-    if (s !== toDay(f.start.value)) msg += ' (Start auf nächsten Arbeitstag verschoben)';
-    const others = state.tasks.filter((o) => o.id !== editingId && o.trade === f.trade.value && span(o) && span(o).s <= e && span(o).e >= s);
+    const s0 = toDay(f.start.value);
+    if (s !== s0) msg += ` (${holidayName(s0) ? holidayName(s0) + ' ist Feiertag' : 'Wochenende'} – Start auf nächsten Arbeitstag verschoben)`;
+    const hols = [];
+    for (let d = s; d <= e; d++) if (holidayName(d) && !isWeekend(d)) hols.push(`${holidayName(d)} ${dmy(d)}`);
+    if (hols.length) msg += `\nFeiertag übersprungen (kein Arbeitstag): ${hols.join(', ')}`;
+    const others = state.tasks.filter((o) => o.id !== editingId && o.trade === f.trade.value && o.room !== f.room.value && span(o) && span(o).s <= e && span(o).e >= s);
     if (others.length) msg += `\n⚠ ${f.trade.value} ist in dieser Zeit bereits eingeplant: ` + others.map((o) => `${o.title} (${o.room})`).join(', ');
     info.textContent = msg;
   }

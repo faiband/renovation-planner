@@ -124,6 +124,11 @@ dialog code { background: #f1f5f9; padding: 1px 4px; border-radius: 3px; }
 .g-days .d small { display: block; color: var(--muted); font-size: 9px; margin-bottom: 2px; }
 .g-days .d.we { background: var(--weekend); color: var(--muted); }
 .g-days .d.mon { border-left-color: #cfd5dd; }
+.g-days .d.hol { background: #fde68a; color: #92400e; font-weight: 600; }
+.hol-col {
+  position: absolute; top: 0; bottom: 0; z-index: 1; pointer-events: none;
+  background: repeating-linear-gradient(135deg, rgba(245, 158, 11, .16) 0 5px, rgba(245, 158, 11, .06) 5px 10px);
+}
 .g-days .d.today { background: #fee2e2; color: var(--bad); font-weight: 700; }
 
 .g-body { position: relative; }
