@@ -130,6 +130,8 @@
         const a = list[i], b = list[j];
         if (a.sp.s > b.sp.e || b.sp.s > a.sp.e) continue;
         if (a.t.trade === b.t.trade) {
+          // Gleicher Handwerker im selben Raum = ein Einsatz mit mehreren Arbeiten, keine Doppelbelegung
+          if (a.t.room === b.t.room) continue;
           add(trade, a.t.id, b.t.id); add(trade, b.t.id, a.t.id);
           pairs.push({ kind: 'trade', a: a.t, b: b.t });
         } else if (a.t.room === b.t.room) {
