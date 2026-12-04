@@ -1,0 +1,19 @@
+# Excel-Dateien (Input-Daten) nicht versionieren
+*.xlsx
+*.xlsm
+*.xls
+~$*
+
+# Exporte aus der App
+Bauprogramm_*.json
+Bauprogramm_*.csv
+
+# System / Editor
+.DS_Store
+.vscode/
+.idea/
+__pycache__/
+*.pyc
+
+# Aus Excel erzeugte Projektdaten – nie committen
+data/seed.js
