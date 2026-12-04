@@ -6,13 +6,21 @@ Web-App zum Planen, wann welcher Handwerker welche Arbeit in welchem Raum ausfü
 Kein Build und keine Installation nötig: `index.html` im Browser öffnen (Doppelklick genügt).
 
 ## Daten
-**Keine Projektdaten im Repository:** Excel-Dateien und `data/seed.js` sind per `.gitignore` ausgeschlossen.
-Beim ersten Start ist die App leer → *Excel importieren*.
+**Keine Projektdaten im Repository:** Excel-Dateien, `data/seed.js`, der Ordner `daten/` und alle `*.json`
+sind per `.gitignore` ausgeschlossen. Beim ersten Start ist die App leer → *Excel importieren*.
+
+### Speicherung in eine JSON-Datei (Chrome / Edge)
+- Oben rechts auf **💾 Datendatei wählen…** → *Neue Datei anlegen* und z.B. `daten/bauprogramm.json`
+  im Projektordner wählen (oder *Bestehende Datei öffnen*).
+- Jede Änderung wird danach automatisch in diese Datei geschrieben (Status: ✓ bauprogramm.json · Uhrzeit).
+- Die App merkt sich die Datei. Nach einem Browser-Neustart einmal **Datei freigeben & laden** klicken.
+- Wird die Datei anderswo geändert (z.B. in einem zweiten Fenster), lädt die App sie beim Zurückkehren neu.
+- Zusätzlich hält der Browser eine Kopie (localStorage) als Zwischenspeicher.
+- Andere Browser (Firefox, Safari) speichern nur im Browser – dort über ☰ → *Kopie herunterladen* sichern.
 
 - Ausgangsdaten stammen aus `Bauprogramm.xlsx` (Blatt *Pflichtenheft*: Raum / Handwerker / Arbeiten).
   Jede Zeile einer «Arbeiten»-Zelle wird eine eigene Tätigkeit (Dauer 1 Arbeitstag, ungeplant).
-- Die Planung wird automatisch im Browser gespeichert (localStorage). Zum Sichern oder Weitergeben:
-  Menü ☰ → *Planung sichern (.json)* bzw. *Planung laden*.
+- Einmalige Kopie zum Weitergeben: Menü ☰ → *Kopie herunterladen (.json)* bzw. *Kopie einlesen*.
 - Excel geändert? Menü ☰ → *Excel importieren*. Bestehende Tätigkeiten behalten ihre Planung,
   neue kommen ungeplant dazu.
 - Optional: `python3 tools/excel_to_seed.py` erzeugt lokal `data/seed.js` (Startdaten für einen leeren Browser, wird nicht committet).

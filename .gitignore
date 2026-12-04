@@ -17,3 +17,7 @@ __pycache__/
 
 # Aus Excel erzeugte Projektdaten – nie committen
 data/seed.js
+
+# Datendatei der App (Planung) – nie committen
+daten/
+*.json

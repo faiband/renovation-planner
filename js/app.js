@@ -71,7 +71,18 @@
   let ui = Object.assign(defaultUI(), (() => { try { return JSON.parse(localStorage.getItem(UI_KEY)) || {}; } catch { return {}; } })());
   const undoStack = [], redoStack = [];
 
-  const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
+  const FS = window.FileStore;
+  const save = () => { localStorage.setItem(STORE_KEY, JSON.stringify(state)); FS.save(state); };
+  /** Stand aus der Datendatei übernehmen (ohne zurückzuschreiben). */
+  function loadState(data, msg) {
+    state = data;
+    if (!state.seq) state.seq = state.tasks.reduce((m, t) => Math.max(m, parseInt(String(t.id).slice(1), 10) || 0), 0) + 1;
+    normalize();
+    undoStack.length = 0; redoStack.length = 0;
+    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    render();
+    if (msg) toast(msg);
+  }
   const saveUI = () => localStorage.setItem(UI_KEY, JSON.stringify(ui));
 
   function normalize() {
@@ -660,6 +671,79 @@
     inp.click();
   }
 
+  // ---------------------------------------------------------------- Datendatei
+  function renderFileStatus(st) {
+    const b = $('#file-status');
+    const time = st.savedAt ? st.savedAt.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }) : '';
+    const map = {
+      unsupported: ['⚠ Nur Browser-Speicher', 'warn', 'Dieser Browser kann nicht direkt in eine Datei speichern (nur Chrome/Edge). Gespeichert wird im Browser – sichere regelmässig über ☰ → Planung sichern.'],
+      none: ['💾 Datendatei wählen…', 'warn', 'Noch keine Datendatei verbunden – Planung liegt nur im Browser.'],
+      permission: [`🔒 ${st.name} freigeben`, 'warn', 'Klicken, um den Zugriff auf die Datendatei zu erlauben. Bis dahin wird nicht in die Datei gespeichert.'],
+      dirty: [`● ${st.name}`, '', 'Änderungen werden gespeichert…'],
+      saved: [`✓ ${st.name}${time ? ' · ' + time : ''}`, 'ok', `Automatisch gespeichert in ${st.name}${time ? ' um ' + time : ''}. Klick für Optionen.`],
+      error: ['⚠ Speicherfehler', 'bad', 'Fehler beim Speichern: ' + st.error + '\nKlicken für Optionen.'],
+    };
+    const [label, cls, title] = map[st.state] || map.none;
+    b.textContent = label;
+    b.className = 'file-status ' + cls;
+    b.title = title;
+    $('#banner-permission').hidden = st.state !== 'permission';
+    $('#banner-permission-name').textContent = st.name;
+  }
+  async function reconnectFile() {
+    try {
+      const data = await FS.reconnect();
+      if (data) loadState(data, `Geladen aus ${FS.status.name}`);
+      else { FS.save(state); toast('Datendatei verbunden'); }
+    } catch (err) { toast('Kein Zugriff: ' + err.message); }
+  }
+  function openFileDialog() {
+    if (!FS.supported) return alert(unsupportedMsg());
+    const st = FS.status;
+    $('#file-current').textContent = st.name ? `Aktuell verbunden: ${st.name}` : 'Noch keine Datei verbunden – die Planung liegt nur im Browser.';
+    $('#btn-file-disconnect').hidden = !st.name;
+    $('#btn-file-retry').hidden = st.state !== 'error';
+    $('#dlg-file').showModal();
+  }
+  function unsupportedMsg() {
+    return 'Direktes Speichern in eine Datei funktioniert nur in Chrome oder Edge.\nIn diesem Browser wird nur im Browser-Speicher gesichert – nutze ☰ → «Planung sichern (.json)».';
+  }
+  function setupFile() {
+    FS.onStatus(renderFileStatus);
+    FS.onExternal((data) => { if (data) loadState(data, 'Datei neu geladen'); });
+    $('#file-status').addEventListener('click', () => (FS.status.state === 'permission' ? reconnectFile() : openFileDialog()));
+    $('#btn-reconnect').addEventListener('click', reconnectFile);
+    $('#btn-file-new').addEventListener('click', async () => {
+      try { await FS.create(state); $('#dlg-file').close(); toast(`Gespeichert in ${FS.status.name}`); }
+      catch (err) { if (err.name !== 'AbortError') alert('Datei konnte nicht angelegt werden: ' + err.message); }
+    });
+    $('#btn-file-open').addEventListener('click', async () => {
+      try {
+        const data = await FS.open();
+        $('#dlg-file').close();
+        if (!data) { FS.save(state); return toast(`Leere Datei – aktueller Stand gespeichert in ${FS.status.name}`); }
+        loadState(data, `${data.tasks.length} Tätigkeiten aus ${FS.status.name} geladen`);
+      } catch (err) { if (err.name !== 'AbortError') alert('Datei konnte nicht geöffnet werden: ' + err.message); }
+    });
+    $('#btn-file-disconnect').addEventListener('click', async () => {
+      if (!confirm('Verbindung zur Datendatei trennen? Die Datei bleibt erhalten, gespeichert wird danach nur noch im Browser.')) return;
+      await FS.disconnect(); $('#dlg-file').close(); toast('Verbindung getrennt');
+    });
+    $('#btn-file-retry').addEventListener('click', () => { FS.save(state); FS.flush(); $('#dlg-file').close(); });
+    // Datei wurde in einem anderen Fenster geändert -> beim Zurückkehren neu laden
+    window.addEventListener('focus', async () => {
+      const data = await FS.checkExternal();
+      if (data) loadState(data, 'Datei wurde extern geändert – neu geladen');
+    });
+    window.addEventListener('beforeunload', (e) => { if (FS.dirty) { FS.flush(); e.preventDefault(); e.returnValue = ''; } });
+    FS.init().then((r) => {
+      if ('data' in r) {
+        if (r.data) loadState(r.data);
+        else FS.save(state);
+      }
+    });
+  }
+
   // ---------------------------------------------------------------- Toolbar / Tastatur
   function setupToolbar() {
     document.addEventListener('click', (e) => {
@@ -692,6 +776,7 @@
       if (a === 'export-json') exportJSON();
       if (a === 'export-csv') exportCSV();
       if (a === 'print') window.print();
+      if (a === 'datafile') openFileDialog();
       if (a === 'reset' && confirm(window.SEED ? 'Alle Planungsdaten löschen und Ausgangsdaten (data/seed.js) laden?' : 'Alle Planungsdaten löschen? Danach die Excel neu importieren.')) commit(() => { state = fromSeed(seedData()); }, 'Zurückgesetzt');
     });
     $('#btn-add').addEventListener('click', () => openEdit(null));
@@ -740,4 +825,5 @@
   setupTradesEvents();
   setupDialog();
   render();
+  setupFile();
 })();
