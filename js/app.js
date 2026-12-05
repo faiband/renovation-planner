@@ -145,17 +145,38 @@
   const span = (t) => { if (!t.start) return null; const s = nextWork(toDay(t.start)); return { s, e: endOf(s, t.duration) }; };
 
   // ---------------------------------------------------------------- Konflikte
+  const crewsOf = (name) => Math.max(1, (state.trades.find((x) => x.name === name) || {}).crews || 1);
+  /** Räume, in denen ein Handwerker an einem Arbeitstag eingesetzt ist: Map "Handwerker|Tag" -> Set(Räume) */
+  function tradeRoomsPerDay(list) {
+    const m = new Map();
+    for (const { t, sp } of list) {
+      for (let d = sp.s; d <= sp.e; d++) {
+        if (!isWork(d)) continue;
+        const k = t.trade + '|' + d;
+        if (!m.has(k)) m.set(k, new Set());
+        m.get(k).add(t.room);
+      }
+    }
+    return m;
+  }
   function computeConflicts() {
     const list = state.tasks.map((t) => ({ t, sp: span(t) })).filter((x) => x.sp);
     const trade = new Map(), room = new Map(), pairs = [];
     const add = (m, a, b) => { if (!m.has(a)) m.set(a, new Set()); m.get(a).add(b); };
+    const perDay = tradeRoomsPerDay(list);
+    const overbooked = (t, s, e) => { // mehr Räume als Equipen an einem gemeinsamen Tag?
+      for (let d = s; d <= e; d++) { const r = perDay.get(t + '|' + d); if (r && r.size > crewsOf(t)) return true; }
+      return false;
+    };
     for (let i = 0; i < list.length; i++) {
       for (let j = i + 1; j < list.length; j++) {
         const a = list[i], b = list[j];
         if (a.sp.s > b.sp.e || b.sp.s > a.sp.e) continue;
         if (a.t.trade === b.t.trade) {
-          // Gleicher Handwerker im selben Raum = ein Einsatz mit mehreren Arbeiten, keine Doppelbelegung
+          // Gleicher Handwerker im selben Raum = ein Einsatz mit mehreren Arbeiten, keine Doppelbelegung.
+          // In verschiedenen Räumen nur ein Konflikt, wenn mehr Räume als Equipen belegt sind.
           if (a.t.room === b.t.room) continue;
+          if (!overbooked(a.t.trade, Math.max(a.sp.s, b.sp.s), Math.min(a.sp.e, b.sp.e))) continue;
           add(trade, a.t.id, b.t.id); add(trade, b.t.id, a.t.id);
           pairs.push({ kind: 'trade', a: a.t, b: b.t });
         } else if (a.t.room === b.t.room) {
@@ -522,6 +543,7 @@
       const sorted = [...days].sort((a, b) => a - b);
       return `<section class="card" style="--c:${tr.color}">
         <header><input type="color" value="${tr.color}" data-color="${esc(tr.name)}" title="Farbe ändern"><h3>${esc(tr.name)}</h3>
+          <label class="crews" title="Anzahl Equipen: in so vielen Räumen kann der Handwerker gleichzeitig arbeiten">Equipen <input type="number" min="1" max="9" value="${crewsOf(tr.name)}" data-crews="${esc(tr.name)}"></label>
           <span class="muted">${sorted.length ? `${dmy(sorted[0])} – ${dmy(sorted[sorted.length - 1])} · ${sorted.length} Einsatztage` : 'noch nicht eingeplant'}</span></header>
         <table class="mini"><tbody>${list.map((t) => {
           const sp = span(t);
@@ -541,6 +563,8 @@
     v.addEventListener('change', (e) => {
       const name = e.target.dataset.color;
       if (name) commit(() => { state.trades.find((x) => x.name === name).color = e.target.value; });
+      const cn = e.target.dataset.crews;
+      if (cn) commit(() => { state.trades.find((x) => x.name === cn).crews = Math.max(1, parseInt(e.target.value, 10) || 1); });
     });
   }
 
@@ -577,7 +601,7 @@
     for (let d = s; d <= e; d++) if (holidayName(d) && !isWeekend(d)) hols.push(`${holidayName(d)} ${dmy(d)}`);
     if (hols.length) msg += `\nFeiertag übersprungen (kein Arbeitstag): ${hols.join(', ')}`;
     const others = state.tasks.filter((o) => o.id !== editingId && o.trade === f.trade.value && o.room !== f.room.value && span(o) && span(o).s <= e && span(o).e >= s);
-    if (others.length) msg += `\n⚠ ${f.trade.value} ist in dieser Zeit bereits eingeplant: ` + others.map((o) => `${o.title} (${o.room})`).join(', ');
+    if (new Set(others.map((o) => o.room)).size >= crewsOf(f.trade.value)) msg += `\n⚠ ${f.trade.value} ist in dieser Zeit bereits eingeplant: ` + others.map((o) => `${o.title} (${o.room})`).join(', ');
     info.textContent = msg;
   }
   function readForm() {

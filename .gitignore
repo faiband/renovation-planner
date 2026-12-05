@@ -21,3 +21,5 @@ data/seed.js
 # Datendatei der App (Planung) – nie committen
 daten/
 *.json
+
+offerten/

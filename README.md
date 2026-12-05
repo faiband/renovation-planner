@@ -35,5 +35,6 @@ sind per `.gitignore` ausgeschlossen. Beim ersten Start ist die App leer → *Ex
 - Feiertage Kanton Luzern (jedes Jahr automatisch berechnet, gelb markiert): Neujahr, Berchtoldstag, Karfreitag,
   Ostermontag, Auffahrt, Pfingstmontag, Fronleichnam, Bundesfeier, Mariä Himmelfahrt, Allerheiligen,
   Mariä Empfängnis, Weihnachten, Stephanstag.
-- ⚠ = Handwerker doppelt belegt, ◐ = mehrere Handwerker gleichzeitig im selben Raum.
+- ⚠ = Handwerker in mehr Räumen gleichzeitig eingeplant, als er Equipen hat; ◐ = mehrere Handwerker gleichzeitig im selben Raum.
+- **Equipen** pro Handwerker (Ansicht *Handwerker*): Anzahl Räume, in denen er am selben Tag arbeiten kann (Standard 1).
 - Rückgängig ⌘Z / Wiederholen ⇧⌘Z, neue Tätigkeit: Taste N.

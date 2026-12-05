@@ -204,6 +204,8 @@ table.grid tr:hover td { background: #fafbfc; }
 .card header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--grid); flex-wrap: wrap; }
 .card header h3 { margin: 0; font-size: 14px; }
 .card header .muted { margin-left: auto; }
+.card .crews { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
+.card .crews input { width: 44px; padding: 2px 4px; }
 .card input[type=color] { width: 22px; height: 22px; padding: 0; border: 0; background: none; cursor: pointer; }
 table.mini { width: 100%; border-collapse: collapse; }
 table.mini td { padding: 5px 12px; border-bottom: 1px solid var(--grid); vertical-align: top; }
